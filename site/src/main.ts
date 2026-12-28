@@ -211,6 +211,6 @@ function bind() {
   store = await Store.open(BASE, (s) => (boot.textContent = s + "…"));
   evals = await (await fetch(`${BASE}evals.json`)).json().catch(() => null);
   render();
-  const q = new URLSearchParams(location.search).get("q");
-  if (q) ask(q);
+  // Start with a question answered, so the page shows what it does before anyone types.
+  ask(new URLSearchParams(location.search).get("q") ?? SUGGESTED[0]!);
 })().catch((e) => { $("#boot").textContent = `Couldn't start the demo: ${e}`; });
