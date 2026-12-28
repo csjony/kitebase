@@ -19,7 +19,7 @@
 
 </div>
 
-> Portfolio project, built with AI-assisted engineering.. The handbook it searches is made up, and so is the company in it.
+> Portfolio project, built with AI-assisted engineering. The handbook it searches is made up, and so is the company in it.
 
 ![Kitebase walkthrough: a question answered with citations, the same question from a token limited to engineering, a keyword lookup, the eval gate and the connection snippets](docs/walkthrough.gif)
 
