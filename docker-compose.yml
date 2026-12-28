@@ -1,0 +1,23 @@
+# Local stack: PostgreSQL with pgvector, the sample docs ingested, and the server over HTTP.
+#   docker compose up --build
+#   then point an MCP client at http://localhost:8765/mcp with a token from access.example.yaml
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_PASSWORD: kitebase, POSTGRES_DB: kitebase }
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres"], interval: 3s, retries: 20 }
+  ingest:
+    build: .
+    depends_on: { db: { condition: service_healthy } }
+    environment: { KITEBASE_DATABASE_URL: "postgresql://postgres:kitebase@db/kitebase" }
+    volumes: ["./docs/sample:/docs:ro"]
+    entrypoint: ["sh", "-c", "for s in engineering people sales support; do kitebase ingest /docs/$$s --space $$s; done"]
+  server:
+    build: .
+    depends_on: { ingest: { condition: service_completed_successfully } }
+    environment:
+      KITEBASE_DATABASE_URL: "postgresql://postgres:kitebase@db/kitebase"
+      KITEBASE_ACCESS_FILE: /config/access.yaml
+    volumes: ["./access.example.yaml:/config/access.yaml:ro"]
+    command: ["serve", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8765", "--public-url", "http://localhost:8765"]
+    ports: ["8765:8765"]

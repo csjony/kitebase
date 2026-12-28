@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kitebase"
+version = "0.1.0"
+description = "An MCP server that gives AI assistants a team's docs: hybrid search on pgvector, citations and permission-aware results, with evals that gate every change."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Md. Jamshedul Hoque" }]
+dependencies = [
+  "mcp>=2.4,<3",
+  "psycopg[binary]>=3.2",
+  "pgvector>=0.3",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "mypy>=1.13", "types-PyYAML"]
+
+[project.scripts]
+kitebase = "kitebase.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kitebase"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+files = ["src/kitebase"]

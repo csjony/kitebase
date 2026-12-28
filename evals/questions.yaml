@@ -1,0 +1,96 @@
+# Retrieval evals: each question names the document(s) that answer it, as space/path.
+# Many are worded the way people ask, not the way the docs are written ("vacation" for
+# "annual leave"), which is where keyword search alone falls short.
+- q: How many vacation days do I get a year?
+  expect: [people/leave.md]
+- q: Can I carry unused holiday into next year?
+  expect: [people/leave.md]
+- q: Do I need a doctor's note when I'm sick?
+  expect: [people/leave.md]
+- q: How long is parental leave for partners?
+  expect: [people/leave.md]
+- q: What's the daily meal allowance when travelling?
+  expect: [people/expenses.md]
+- q: How do I get reimbursed for a receipt?
+  expect: [people/expenses.md]
+- q: When does my laptop get replaced?
+  expect: [people/equipment.md]
+- q: What happens in my first week as a new hire?
+  expect: [people/onboarding.md]
+- q: How do I ship a change to prod?
+  expect: [engineering/deploys.md]
+- q: How do I undo a bad release?
+  expect: [engineering/deploys.md]
+- q: Can I deploy on Friday afternoon?
+  expect: [engineering/deploys.md]
+- q: Who needs to approve billing changes before deploy?
+  expect: [engineering/deploys.md]
+- q: How should I rename a column without downtime?
+  expect: [engineering/migrations.md]
+- q: How do I add an index to a big table?
+  expect: [engineering/migrations.md]
+- q: Can a schema change be rolled back in production?
+  expect: [engineering/migrations.md, engineering/deploys.md]
+- q: How fast must I acknowledge a page at night?
+  expect: [engineering/oncall.md]
+- q: Do I get time off after being paged overnight?
+  expect: [engineering/oncall.md]
+- q: What counts as a SEV1 outage?
+  expect: [engineering/incidents.md]
+- q: Who writes the timeline during an incident?
+  expect: [engineering/incidents.md]
+- q: When is the post-incident review due?
+  expect: [engineering/incidents.md]
+- q: How long can a feature toggle live before it expires?
+  expect: [engineering/feature-flags.md]
+- q: What is the fastest way to turn off a broken feature without deploying?
+  expect: [engineering/feature-flags.md]
+- q: What is the maximum page size on list endpoints?
+  expect: [engineering/api-style.md]
+- q: How long do old API versions stay supported?
+  expect: [engineering/api-style.md]
+- q: Someone pasted a password in Slack, what do I do?
+  expect: [engineering/secrets.md]
+- q: How often are third-party API keys rotated?
+  expect: [engineering/secrets.md]
+- q: How much more does monthly billing cost?
+  expect: [sales/pricing.md]
+- q: Which plan includes single sign-on?
+  expect: [sales/pricing.md]
+- q: Who has to approve a 15% discount?
+  expect: [sales/discounts.md]
+- q: Do charities get cheaper pricing?
+  expect: [sales/discounts.md]
+- q: Where is customer data hosted?
+  expect: [sales/security-questionnaires.md]
+- q: A prospect wants our penetration test report
+  expect: [sales/security-questionnaires.md]
+- q: Can a customer get their money back on an annual plan?
+  expect: [support/refunds.md]
+- q: A patient disputed a card payment, who handles it?
+  expect: [support/refunds.md]
+- q: How big a goodwill credit can an agent give?
+  expect: [support/refunds.md]
+- q: A customer is angry and threatening to cancel
+  expect: [support/escalation.md]
+- q: What is the first response time for Enterprise?
+  expect: [support/escalation.md]
+- q: When should support wake up the on-call engineer?
+  expect: [support/escalation.md]
+# Exact terms, codes and identifiers, where keyword search earns its place.
+- q: bookings.waitlist naming convention
+  expect: [engineering/feature-flags.md]
+- q: problem object type title detail errors
+  expect: [engineering/api-style.md]
+- q: SEV3 status page
+  expect: [engineering/incidents.md]
+- q: create index concurrently
+  expect: [engineering/migrations.md]
+- q: SOC 2 report
+  expect: [sales/security-questionnaires.md]
+- q: TLS 1.2
+  expect: [sales/security-questionnaires.md]
+- q: next_cursor
+  expect: [engineering/api-style.md]
+- q: break-glass request
+  expect: [engineering/secrets.md]

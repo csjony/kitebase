@@ -1,0 +1,9 @@
+# The gate CI enforces on the hybrid retriever. A change that drops below these, or loses more
+# than `max_drop` on any metric against evals/baseline.json, fails the build.
+hybrid:
+  recall_at_5: 0.95
+  mrr_at_10: 0.85
+  hit_at_1: 0.80
+max_drop: 0.03
+# Searching as a client limited to some spaces must never return another space's docs.
+max_leaks: 0

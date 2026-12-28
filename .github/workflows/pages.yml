@@ -1,0 +1,43 @@
+name: Demo site
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: pages, cancel-in-progress: true }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: kitebase }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      KITEBASE_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/kitebase
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -e .
+      - name: Fresh eval report and demo data from the Python code
+        run: |
+          kitebase eval
+          python scripts/export_demo.py
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: site/package-lock.json }
+      - run: cd site && npm ci && npm test && npm run build
+      - name: Screenshots, checking the page as it goes
+        run: |
+          mkdir -p www && cp -r site/dist www/kitebase
+          npx --yes serve@14 -l 4173 www >/dev/null 2>&1 &
+          cd .github/scripts && npm init -y >/dev/null && npm i playwright@1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          node shots.mjs http://localhost:4173/kitebase/ ../../shots
+      - name: Publish
+        run: |
+          cp -r shots site/dist/shots
+          cd site/dist && touch .nojekyll
+          git init -q -b gh-pages && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Demo site from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

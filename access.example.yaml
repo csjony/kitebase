@@ -1,0 +1,13 @@
+# Example access file for the local docker-compose stack only.
+# The plain tokens are kb_local_demo_support and kb_local_demo_engineering: they are public,
+# so never use this file anywhere real. Make your own with: kitebase token NAME --spaces a,b
+tokens:
+- name: support-assistant
+  sha256: eacc6a931367b25f0c9a7d12b1dd8a4807e27404bce3eb477091d1983c13933c
+  spaces:
+  - support
+  - sales
+- name: eng-bot
+  sha256: 23050c2844f0a676fe364677f9dc6656e2b40e3608068218ac581cd720b10c4f
+  spaces:
+  - engineering
