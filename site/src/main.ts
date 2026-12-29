@@ -40,6 +40,9 @@ function allowed(): string[] {
   return state.client.spaces ?? store.spaces;
 }
 
+// A snippet reads as prose: Markdown's bold and code marks are dropped (the document pane keeps them).
+const plain = (t: string) => t.replace(/\*\*(.+?)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");
+
 function highlight(text: string, q: string): string {
   const terms = new Set(words(q).filter((w) => w.length > 2 && !STOP.has(w)));
   return esc(text).replace(/[A-Za-z0-9]+/g, (w) => (terms.has(w.toLowerCase()) ? `<mark>${w}</mark>` : w));
@@ -118,7 +121,7 @@ function entry(e: (typeof state.log)[number]) {
         ${h.matched_by.map((m) => `<span class="by ${m}">${m}</span>`).join("")}
         <span class="score">RRF ${h.score.toFixed(4)}</span>
         <div class="heading">${esc(h.title)} › ${esc(h.heading.split(" > ").slice(1).join(" › ") || h.title)}</div>
-        <p class="snippet">${highlight(h.text.split("\n\n").slice(1).join(" ").slice(0, 260), e.q)}…</p>
+        <p class="snippet">${highlight(plain(h.text.split("\n\n").slice(1).join(" ")).slice(0, 260).replace(/[\s.]+$/, ""), e.q)}…</p>
       </li>`,
       )
       .join("")}</ol>
