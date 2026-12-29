@@ -20,6 +20,9 @@ const SUGGESTED = [
   "A customer is angry and threatening to cancel",
   "next_cursor",
 ];
+// How a suggestion reads on its button, where the question alone wouldn't say why it's there.
+const LABEL: Record<string, string> = { next_cursor: "An exact name from the docs: next_cursor" };
+const STOP = new Set(["the", "and", "get", "how", "who", "what", "for", "does", "can", "you", "are", "has", "have", "with", "from", "that", "this", "our"]);
 
 const state = {
   client: CLIENTS[0]!,
@@ -38,7 +41,7 @@ function allowed(): string[] {
 }
 
 function highlight(text: string, q: string): string {
-  const terms = new Set(words(q).filter((w) => w.length > 2));
+  const terms = new Set(words(q).filter((w) => w.length > 2 && !STOP.has(w)));
   return esc(text).replace(/[A-Za-z0-9]+/g, (w) => (terms.has(w.toLowerCase()) ? `<mark>${w}</mark>` : w));
 }
 
@@ -84,7 +87,7 @@ function askView() {
       </div>
       <p class="muted">Hybrid fuses pgvector similarity and full-text ranks with Reciprocal Rank Fusion, in one SQL query.</p>
       <h3>Try asking</h3>
-      <div class="chips">${SUGGESTED.map((s) => `<button class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+      <div class="chips">${SUGGESTED.map((s) => `<button class="chip" data-q="${esc(s)}">${esc(LABEL[s] ?? s)}</button>`).join("")}</div>
     </aside>
     <div class="main">
       <form id="askf"><input id="q" autocomplete="off" placeholder="Ask the team's docs a question…" aria-label="Question"><button>Search</button></form>
@@ -178,7 +181,7 @@ KITEBASE_ACCESS_FILE=access.yaml kitebase serve --transport streamable-http --pu
 
 function render() {
   $("#app").innerHTML = `${header()}
-    <div class="banner">A demo with made-up docs. Search runs in your browser on PostgreSQL + pgvector (PGlite), using the server's schema and SQL.</div>
+    <div class="banner"><b>Kitebase lets AI assistants search a team's docs and cite the exact lines, and each assistant sees only the spaces it's allowed.</b> The docs are made up; search runs in your browser on PostgreSQL with pgvector, using the server's own schema and SQL.</div>
     ${state.tab === "ask" ? askView() : state.tab === "evals" ? evalsView() : connectView()}`;
   document.getElementById("hot")?.scrollIntoView({ block: "center" });
   bind();

@@ -7,8 +7,9 @@
 body { margin: 0; }
 code, pre { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 12.5px; }
 pre { background: #0f1720; color: #d6e2f0; padding: 12px 14px; border-radius: 8px; overflow: auto; }
-.boot { display: grid; place-items: center; height: 100vh; font-weight: 600; font-size: 20px; }
-.boot p { font-weight: 400; color: var(--muted); font-size: 14px; }
+.boot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100vh; font-weight: 600; font-size: 20px; }
+.boot .kite { font-size: 28px; }
+.boot p { margin: 4px 0 0; font-weight: 400; color: var(--muted); font-size: 14px; }
 .kite { color: var(--accent); }
 header { display: flex; align-items: center; gap: 24px; padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 700; font-size: 18px; }
