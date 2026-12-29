@@ -14,7 +14,7 @@ const CLIENTS = [
 
 const SUGGESTED = [
   "How many vacation days do I get a year?",
-  "How do I undo a bad release?",
+  "Can I deploy on Friday afternoon?",
   "Someone pasted a password in Slack, what do I do?",
   "Who has to approve a 15% discount?",
   "A customer is angry and threatening to cancel",
@@ -150,6 +150,7 @@ function evalsView() {
     <h2>Retrieval evals, the gate CI runs on every change</h2>
     <p>${evals.questions} questions over the sample handbook, each with the document that answers it. Many use everyday words ("vacation") where the docs say something else ("annual leave"); some are exact identifiers (<code>next_cursor</code>), where keyword search earns its place.</p>
     <table><thead><tr><th>Retriever</th><th>hit@1</th><th>recall@5</th><th>MRR@10</th></tr></thead><tbody>${["vector", "keyword", "hybrid"].map(row).join("")}</tbody></table>
+    <p class="muted">hit@1: the right document came first. recall@5: it was in the top five. MRR@10: how near the top it ranked, on average (1.0 is always first). On a handbook this small every retriever does well, and the built-in embedder's thesaurus gives vector search a small edge on hit@1; hybrid is the default because it also finds exact names, like a field or a flag, that meaning alone can miss.</p>
     <p class="gate ${evals.gate.passed ? "ok" : "bad"}">Gate: ${evals.gate.passed ? "passed" : "failed"}. Permission leaks: ${evals.leaks}.</p>
     <p class="muted">The build fails if hybrid recall@5 drops below 0.95, MRR@10 below 0.85 or hit@1 below 0.80, if any metric falls more than 0.03 against the committed baseline, or if a client limited to one space ever sees another space's document.</p>
     <h3>Where hybrid's top result was not the expected document</h3>
