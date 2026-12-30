@@ -16,6 +16,7 @@ from typing import Any
 import psycopg
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
@@ -201,7 +202,7 @@ def create_server(
             ).fetchall()
         _audit("read_document", client, allowed, started, found=bool(rows))
         if not rows:
-            raise ValueError(f"No readable document at {path!r}. Use search_docs to find paths.")
+            raise ToolError(f"No readable document at {path!r}. Use search_docs to find paths.")
         sp, p, title, url, bodies, starts, ends = rows[0]
         parts = [
             f"[L{s}-L{e}]\n{b}"

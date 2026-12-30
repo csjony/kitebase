@@ -34,14 +34,11 @@ export interface Hit {
 export class Store {
   private constructor(private db: PGlite, readonly corpus: Corpus) {}
 
-  static async open(base: string, onStep: (s: string) => void): Promise<Store> {
-    onStep("Downloading the sample handbook");
+  static async open(base: string): Promise<Store> {
     const corpus: Corpus = await (await fetch(`${base}corpus.json`)).json();
-    onStep("Starting PostgreSQL with pgvector in your browser");
     const db = await PGlite.create({ extensions: { vector } });
     await db.exec("create extension if not exists vector;");
     await db.exec(corpus.schema);
-    onStep(`Loading ${corpus.documents.length} documents`);
     for (const d of corpus.documents) {
       const r = await db.query<{ id: number }>(
         "insert into documents (space, path, title, sha256) values ($1, $2, $3, 'demo') returning id",
@@ -73,13 +70,5 @@ export class Store {
       score: Math.round(r.score * 1e5) / 1e5, matched_by: r.srcs,
     }));
     return { hits, ms };
-  }
-
-  doc(space: string, path: string) {
-    return this.corpus.documents.find((d) => d.space === space && d.path === path);
-  }
-
-  get spaces(): string[] {
-    return [...new Set(this.corpus.documents.map((d) => d.space))].sort();
   }
 }

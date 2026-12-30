@@ -1,0 +1,16 @@
+{
+  "assistants": [
+    { "id": "support-assistant", "name": "Support assistant", "note": "Answers customers", "spaces": ["support", "sales"] },
+    { "id": "people-ops", "name": "HR assistant", "note": "Answers staff", "spaces": ["people"] },
+    { "id": "eng-bot", "name": "Engineering bot", "note": "Lives in the team chat", "spaces": ["engineering"] },
+    { "id": "local", "name": "Your own laptop", "note": "No access file, reads it all", "spaces": null }
+  ],
+  "questions": [
+    "Who has to approve a 15% discount?",
+    "How many vacation days do I get a year?",
+    "Can I deploy on Friday afternoon?",
+    "Someone pasted a key into the chat. What now?",
+    "A customer is angry and threatening to cancel",
+    "next_cursor"
+  ]
+}

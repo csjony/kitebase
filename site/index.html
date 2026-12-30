@@ -3,11 +3,52 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Kitebase: an MCP server for a team's docs</title>
-    <meta name="description" content="Live demo of Kitebase: hybrid search on pgvector with citations and permission-aware results, the way an AI assistant calls it over MCP." />
+    <title>Kitebase: team docs for AI assistants, one shelf at a time</title>
+    <meta name="description" content="Live demo of Kitebase, an MCP server that lets AI assistants search a team's documents, quote the exact lines, and see only the shelves they are allowed to." />
+    <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="%BASE_URL%fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="%BASE_URL%opening.json" as="fetch" crossorigin />
   </head>
   <body>
-    <div id="app"><div class="boot"><span class="kite">◆</span> Kitebase <p id="boot">Starting…</p></div></div>
+    <header class="bar">
+      <a class="brand" href="%BASE_URL%"><img src="%BASE_URL%icon.svg" alt="" width="30" height="30" />Kitebase</a>
+      <nav aria-label="On this page">
+        <a href="#scores">How well it finds things</a>
+        <a href="#connect">Connect an assistant</a>
+        <a href="https://github.com/csjony/kitebase">Code on GitHub</a>
+      </nav>
+    </header>
+    <main>
+      <section class="top" aria-labelledby="h1">
+        <h1 id="h1">Let AI assistants look things up in your team's documents, but only on the shelves you open to them.</h1>
+        <p class="lead">Pick who is asking, then ask. The documents belong to Larkspur, a made-up company that sells booking software to clinics.</p>
+
+        <div class="who" id="who" role="radiogroup" aria-label="Who is asking?"></div>
+
+        <form id="ask">
+          <label for="q" class="sr">Question</label>
+          <input id="q" name="q" autocomplete="off" enterkeyhint="search" placeholder="Ask in your own words" />
+          <button>Ask</button>
+        </form>
+        <div class="tries" id="tries" aria-label="Questions to try"></div>
+      </section>
+
+      <section class="case" id="case" aria-label="The team's documents, by shelf"></section>
+      <p class="aside" id="aside" role="status"></p>
+
+      <section class="found" id="found" aria-live="polite">
+        <div class="hits" id="hits"></div>
+        <div class="page" id="page"></div>
+      </section>
+
+      <section class="how" id="how"></section>
+      <section class="scores" id="scores" aria-labelledby="scores-h"></section>
+      <section class="connect" id="connect" aria-labelledby="connect-h"></section>
+    </main>
+    <footer>
+      A portfolio project. The company and its documents are made up; the search is the real thing.
+      <a href="https://github.com/csjony/kitebase">Read the code</a>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

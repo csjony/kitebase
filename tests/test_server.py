@@ -51,6 +51,11 @@ async def test_a_token_only_reaches_its_spaces(loaded):
         assert "not readable" in res.structured_content["note"]
         denied = await c.call_tool("read_document", {"path": "deploys.md"})
         assert denied.is_error
+        # Worded the same for a closed document and one that doesn't exist, so it gives nothing away.
+        missing = await c.call_tool("read_document", {"path": "nothing-here.md"})
+        text = denied.content[0].text
+        assert "No readable document at 'deploys.md'" in text
+        assert missing.content[0].text == text.replace("deploys.md", "nothing-here.md")
 
 
 async def test_wrong_token_reads_nothing(loaded):

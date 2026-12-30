@@ -8,6 +8,7 @@ node_modules/
 site/dist/
 site/public/corpus.json
 site/public/evals.json
+site/public/opening.json
 evals/report.json
 eval-summary.md
 shots/

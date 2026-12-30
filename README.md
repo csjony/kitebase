@@ -21,11 +21,11 @@
 
 > Portfolio project, built with AI-assisted engineering. The handbook it searches is made up, and so is the company in it.
 
-![Kitebase walkthrough: a question answered with citations, the same question from a token limited to engineering, a keyword lookup, the eval gate and the connection snippets](docs/walkthrough.gif)
+![Kitebase walkthrough: a bookcase with one shelf per space. The support assistant finds the discount rule with two shelves closed, the HR assistant finds the leave policy, the engineering bot asks the same and never sees it, and a question typed by hand](docs/walkthrough.gif)
 
 Teams want their assistant (Claude, Cursor, an internal bot) to answer "how do I roll back a deploy?" from the team's own runbooks, not from the internet. Kitebase is the piece in between: an MCP server that ingests Markdown into PostgreSQL with pgvector, searches it by meaning and by keyword at once, and returns the right sections with `path#Lstart-Lend` citations so the assistant can quote them. Each client gets a token that reads only some spaces, enforced in the SQL, and a set of retrieval evals runs in CI so a change that makes answers worse fails the build.
 
-The [live demo](https://csjony.github.io/kitebase/) runs the server's own schema and hybrid SQL on PostgreSQL + pgvector compiled to WebAssembly (PGlite), in your browser, over a made-up handbook. Switch the client to `eng-bot` and the leave policy disappears from the results.
+The [live demo](https://csjony.github.io/kitebase/) runs the server's own schema and hybrid SQL on PostgreSQL + pgvector compiled to WebAssembly (PGlite), in your browser, over a made-up handbook. Pick who is asking and their closed shelves shut: the HR assistant finds the leave policy, the engineering bot doesn't, and asking for that document by name gets the same reply as one that doesn't exist. The opening questions show answers recorded from the real server during the build, so the page has something to show at once; anything you type runs in the browser.
 
 ## For reviewers
 
