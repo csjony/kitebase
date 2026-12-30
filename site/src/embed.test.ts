@@ -15,5 +15,6 @@ describe("the browser embedder matches Python", () => {
   });
   it("builds the same OR query", () => {
     expect(tsquery("Who approves a 15% discount? (sales) & more!")).toBe("approves | 15 | discount | sales | more");
+    expect(tsquery("money back")).toBe("money | back | refund");
   });
 });

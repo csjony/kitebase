@@ -34,7 +34,7 @@ The [live demo](https://csjony.github.io/kitebase/) runs the server's own schema
 - An MCP server built properly: read-only tool annotations, typed structured output, a resource template and a prompt, stdio for one person and Streamable HTTP with bearer tokens for a team.
 - Hybrid retrieval in one SQL query: HNSW cosine search and full-text ranking fused with Reciprocal Rank Fusion, so both "vacation days" (meaning) and `next_cursor` (exact identifier) find the right section.
 - Permissions that can't be prompt-injected away: a token's spaces are filtered inside the SQL, and the evals count any cross-space result as a leak that fails the build.
-- Evals as a quality gate: 46 labelled questions, hit@1, recall@5 and MRR@10 for each retriever, thresholds plus a no-regression check against a committed baseline.
+- Evals as a quality gate: 66 labelled questions, hit@1, recall@5 and MRR@10 for each retriever, thresholds plus a no-regression check against a committed baseline.
 
 **Code worth reading**
 
@@ -62,7 +62,7 @@ flowchart LR
 ```
 
 - **Ingest.** Each Markdown file is split by heading (long sections on paragraph boundaries), and every chunk keeps its heading path and its line range in the file. A file whose SHA-256 hasn't changed is skipped; a changed file is re-chunked in one transaction; a deleted one is removed.
-- **Search.** One query takes the 40 nearest chunks by cosine distance (HNSW) and the 40 best by `ts_rank_cd` over an OR query of the question's words, then fuses the two rankings with Reciprocal Rank Fusion (k = 60). Both candidate lists filter on the caller's spaces before anything is ranked.
+- **Search.** One query takes the 40 nearest chunks by cosine distance (HNSW) and the 40 best by `ts_rank_cd` over an OR query of the question's words (and the handbook's word for an everyday one), then fuses the two rankings with Reciprocal Rank Fusion (k = 60). Both candidate lists filter on the caller's spaces before anything is ranked.
 - **Citations.** Each hit carries `path#Lstart-Lend`, and `read_document` returns those lines numbered, so an assistant can quote and a person can check.
 - **Embeddings.** The built-in embedder hashes stemmed words, word pairs and character trigrams, with a small thesaurus ("vacation" to "leave"), into 384 dimensions. It needs no API key or model download, which keeps CI and the demo self-contained. For real use, set `KITEBASE_EMBEDDINGS_URL` to any OpenAI-compatible endpoint (OpenAI, Ollama, vLLM) and re-ingest; the database records which embedder built it and refuses to mix them.
 
@@ -83,11 +83,11 @@ Plus the resource `kitebase://docs/{space}/{name}` and the prompt `answer_with_c
 
 | Retriever | hit@1 | recall@5 | MRR@10 |
 | --- | --- | --- | --- |
-| vector | 0.913 | 1.000 | 0.948 |
-| keyword | 0.891 | 0.978 | 0.924 |
-| hybrid | 0.891 | 1.000 | 0.930 |
+| vector | 0.909 | 0.985 | 0.939 |
+| keyword | 0.939 | 1.000 | 0.960 |
+| hybrid | 0.909 | 1.000 | 0.950 |
 
-Permission leaks: 0. On a handbook this small every retriever does well, and the toy embedder's thesaurus gives vector search an edge on hit@1. Hybrid is there for the cases each side misses: keyword search alone misses one question completely, and a neural embedder tends to be weaker than this one on exact identifiers like `next_cursor` and `bookings.waitlist`. The gate fails a change if hybrid falls below recall@5 0.95, MRR@10 0.85 or hit@1 0.80, or drops more than 0.03 on any of them against [`evals/baseline.json`](evals/baseline.json).
+Permission leaks: 0. The last 20 questions were added after trying the demo cold: short everyday wording ("when can a customer get their money back") that shared few words with the answer. They led to one change: the thesaurus now also feeds the keyword search, so "money back" looks for "refund" as well. On a handbook this small every retriever does well. Hybrid is the default for the cases each side misses: meaning alone puts one answer outside the top five, and a neural embedder tends to be weaker than this one on exact identifiers like `next_cursor` and `bookings.waitlist`. The gate fails a change if hybrid falls below recall@5 0.95, MRR@10 0.85 or hit@1 0.80, or drops more than 0.03 on any of them against [`evals/baseline.json`](evals/baseline.json).
 
 ## Run it
 
@@ -127,7 +127,7 @@ python scripts/export_demo.py       # demo data from the Python code
 cd site && npm ci && npm test && npm run dev
 ```
 
-27 Python tests (chunking, embedding, search, incremental ingest, every tool through an in-memory MCP client, token scoping, the gate) run against PostgreSQL with pgvector in CI, along with the eval gate, the demo's tests (the TypeScript embedder must match Python's vectors exactly), and a Docker build.
+28 Python tests (chunking, embedding, search, incremental ingest, every tool through an in-memory MCP client, token scoping, the gate) run against PostgreSQL with pgvector in CI, along with the eval gate, the demo's tests (the TypeScript embedder must match Python's vectors exactly), and a Docker build.
 
 ## What I'd add next
 

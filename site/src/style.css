@@ -131,7 +131,7 @@ details p { font-size: 15px; color: var(--soft); max-width: 70ch; }
 .scores, .connect { margin-top: 56px; scroll-margin-top: 16px; }
 .scores > h2, .connect > h2 { font-size: clamp(22px, 2.2vw, 28px); letter-spacing: -.02em; line-height: 1.2; margin: 0 0 6px; max-width: 30em; text-wrap: balance; }
 .scores > p, .connect > p { max-width: 74ch; margin: 0 0 16px; }
-.dots { display: grid; grid-template-columns: repeat(23, 1fr); gap: 5px; }
+.dots { display: grid; grid-template-columns: repeat(22, 1fr); gap: 5px; }
 .dots button { aspect-ratio: 1; min-width: 24px; border: 0; border-radius: 6px; background: var(--go); }
 .dots button.second, .key i.second { background: var(--sales); }
 .dots button:hover { transform: scale(1.12); }

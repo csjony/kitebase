@@ -1,19 +1,19 @@
 {
   "modes": {
     "vector": {
-      "hit_at_1": 0.913,
-      "recall_at_5": 1.0,
-      "mrr_at_10": 0.9475
+      "hit_at_1": 0.9091,
+      "recall_at_5": 0.9848,
+      "mrr_at_10": 0.9394
     },
     "keyword": {
-      "hit_at_1": 0.8913,
-      "recall_at_5": 0.9783,
-      "mrr_at_10": 0.9239
+      "hit_at_1": 0.9394,
+      "recall_at_5": 1.0,
+      "mrr_at_10": 0.9596
     },
     "hybrid": {
-      "hit_at_1": 0.8913,
+      "hit_at_1": 0.9091,
       "recall_at_5": 1.0,
-      "mrr_at_10": 0.9301
+      "mrr_at_10": 0.9495
     }
   },
   "leaks": 0

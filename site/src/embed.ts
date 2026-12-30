@@ -9,12 +9,12 @@ const STOPWORDS = new Set(
 );
 
 const THESAURUS: Record<string, string> = {
-  vacation: "leave", holiday: "leave", pto: "leave", timeoff: "leave", sick: "leave",
-  outage: "incident", downtime: "incident", sev: "severity", pager: "oncall", paged: "oncall",
+  vacation: "leave", holiday: "leave", pto: "leave", timeoff: "leave", sick: "leave", ill: "leave", baby: "parental",
+  outage: "incident", downtime: "incident", down: "incident", sev: "severity", pager: "oncall", paged: "oncall",
   rollback: "revert", undo: "revert", ship: "deploy", release: "deploy", prod: "production",
-  money: "refund", reimburse: "expense", receipt: "expense", laptop: "equipment",
+  money: "refund", reimburse: "expense", receipt: "expense", lunch: "expense", laptop: "equipment", computer: "equipment", answer: "response",
   discount: "discount", cheaper: "discount", price: "pricing", cost: "pricing", toggle: "flag",
-  schema: "migration", column: "migration", customer: "client", angry: "escalation",
+  schema: "migration", column: "migration", angry: "escalation",
   complaint: "escalation", newhire: "onboarding", join: "onboarding", secret: "credential",
   password: "credential", key: "credential",
 };
@@ -40,6 +40,8 @@ export function words(text: string): string[] {
   return (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => !STOPWORDS.has(w));
 }
 
+const concept = (w: string): string | undefined => THESAURUS[w] ?? THESAURUS[stem(w)];
+
 function features(text: string): [string, number][] {
   const raw = words(text);
   const toks = raw.map(stem);
@@ -47,8 +49,8 @@ function features(text: string): [string, number][] {
   raw.forEach((w, i) => {
     const t = toks[i]!;
     out.push(["w:" + t, 1.0]);
-    const concept = THESAURUS[w] ?? THESAURUS[t];
-    if (concept) out.push(["w:" + stem(concept), 0.9]);
+    const known = concept(w);
+    if (known) out.push(["w:" + stem(known), 0.9]);
     const padded = `#${t}#`;
     for (let j = 0; j < padded.length - 2; j++) out.push(["c:" + padded.slice(j, j + 3), 0.25]);
   });
@@ -68,8 +70,8 @@ export function embed(text: string): number[] {
   return norm ? v.map((x) => x / norm) : v;
 }
 
-// The OR query search.py builds for full-text search.
+// The OR query search.py builds for full-text search, with the handbook's word for an everyday one.
 export function tsquery(text: string): string {
   const ws = (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => !STOPWORDS.has(w) && w.length > 1);
-  return [...new Set(ws)].join(" | ");
+  return [...new Set([...ws, ...ws.map(concept).filter((c) => c !== undefined)])].join(" | ");
 }

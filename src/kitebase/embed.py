@@ -83,8 +83,11 @@ THESAURUS: dict[str, str] = {
     "pto": "leave",
     "timeoff": "leave",
     "sick": "leave",
+    "ill": "leave",
+    "baby": "parental",
     "outage": "incident",
     "downtime": "incident",
+    "down": "incident",
     "sev": "severity",
     "pager": "oncall",
     "paged": "oncall",
@@ -96,7 +99,10 @@ THESAURUS: dict[str, str] = {
     "money": "refund",
     "reimburse": "expense",
     "receipt": "expense",
+    "lunch": "expense",
     "laptop": "equipment",
+    "computer": "equipment",
+    "answer": "response",
     "discount": "discount",
     "cheaper": "discount",
     "price": "pricing",
@@ -104,7 +110,6 @@ THESAURUS: dict[str, str] = {
     "toggle": "flag",
     "schema": "migration",
     "column": "migration",
-    "customer": "client",
     "angry": "escalation",
     "complaint": "escalation",
     "newhire": "onboarding",
@@ -145,15 +150,19 @@ def tokens(text: str) -> list[str]:
     return [stem(w) for w in words if w not in STOPWORDS]
 
 
+def concept(word: str) -> str | None:
+    """The handbook's own word for an everyday one, if the thesaurus has it."""
+    return THESAURUS.get(word) or THESAURUS.get(stem(word))
+
+
 def features(text: str) -> list[tuple[str, float]]:
     raw = [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOPWORDS]
     toks = [stem(w) for w in raw]
     out: list[tuple[str, float]] = []
     for w, t in zip(raw, toks, strict=True):
         out.append(("w:" + t, 1.0))
-        concept = THESAURUS.get(w) or THESAURUS.get(t)
-        if concept:
-            out.append(("w:" + stem(concept), 0.9))
+        if known := concept(w):
+            out.append(("w:" + stem(known), 0.9))
         padded = f"#{t}#"
         for i in range(len(padded) - 2):
             out.append(("c:" + padded[i : i + 3], 0.25))
@@ -165,7 +174,7 @@ def features(text: str) -> list[tuple[str, float]]:
 class HashingEmbedder:
     """Feature hashing into `dim` dimensions with a sign bit, L2-normalised."""
 
-    name = "hashing-v1"
+    name = "hashing-v2"
 
     def __init__(self, dim: int = DIM) -> None:
         self.dim = dim

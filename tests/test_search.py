@@ -36,6 +36,8 @@ def test_tsquery_is_an_or_query_without_operators():
         tsquery("Who approves a 15% discount? (sales) & more!") == "approves | 15 | discount | sales | more"
     )
     assert tsquery("a the of") == ""
+    # An everyday word brings the handbook's own word along.
+    assert tsquery("money back") == "money | back | refund"
 
 
 def test_incremental_ingest(database_url, tmp_path):
@@ -54,3 +56,10 @@ def test_incremental_ingest(database_url, tmp_path):
         hits = search(conn, E, "refund within 60 days", ["scratch"])
         assert hits[0].text.endswith("60 days.")
         conn.execute("delete from documents where space = 'scratch'")
+
+
+def test_everyday_words_find_the_refund_policy(conn):
+    hits = search(
+        conn, E, "when can a customer get their money back", ["engineering", "people", "sales", "support"]
+    )
+    assert hits[0].path == "refunds.md"

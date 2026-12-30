@@ -94,3 +94,45 @@
   expect: [engineering/api-style.md]
 - q: break-glass request
   expect: [engineering/secrets.md]
+
+# Added after trying the demo cold: short, everyday wording that shares few words with the answer.
+- q: when can a customer get their money back
+  expect: [support/refunds.md]
+- q: how do I roll back a deploy
+  expect: [engineering/deploys.md]
+- q: my computer is broken
+  expect: [people/equipment.md]
+- q: who do I tell if I'm ill
+  expect: [people/leave.md]
+- q: how do I claim a train ticket back
+  expect: [people/expenses.md]
+- q: what does the starter plan include
+  expect: [sales/pricing.md]
+- q: can I promise a customer a discount
+  expect: [sales/discounts.md]
+- q: the site is down, what now
+  expect: [engineering/incidents.md]
+- q: how do I turn a feature off quickly
+  expect: [engineering/feature-flags.md]
+- q: where do we keep passwords
+  expect: [engineering/secrets.md]
+- q: what happens on my first day
+  expect: [people/onboarding.md]
+- q: how long is the free trial
+  expect: [sales/pricing.md]
+- q: a client wants to cancel
+  expect: [support/escalation.md]
+- q: is our data encrypted
+  expect: [sales/security-questionnaires.md]
+- q: how many weeks off for a new baby
+  expect: [people/leave.md]
+- q: who is on call this weekend
+  expect: [engineering/oncall.md]
+- q: how do I add a column safely
+  expect: [engineering/migrations.md]
+- q: what should an API error look like
+  expect: [engineering/api-style.md]
+- q: can I expense lunch
+  expect: [people/expenses.md]
+- q: how fast do we answer support tickets
+  expect: [support/escalation.md]

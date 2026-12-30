@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 import psycopg
 
-from .embed import STOPWORDS, Embedder
+from .embed import STOPWORDS, Embedder, concept
 
 Mode = Literal["hybrid", "vector", "keyword"]
 
@@ -70,8 +70,12 @@ class Hit:
 
 
 def tsquery(text: str) -> str:
-    """An OR query over the question's words, so ranking rewards chunks matching more of them."""
+    """An OR query over the question's words, so ranking rewards chunks matching more of them.
+
+    An everyday word also brings the handbook's word for it: "money back" looks for "refund" too.
+    """
     words = [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOPWORDS and len(w) > 1]
+    words += [known for w in words if (known := concept(w))]
     return " | ".join(dict.fromkeys(words))
 
 

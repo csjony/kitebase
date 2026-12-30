@@ -295,7 +295,7 @@ function drawScores() {
       <tbody>${MODES.map((x) => `<tr><th scope="row">${x.name}</th><td>${pct(m[x.id].hit_at_1)}</td><td>${pct(m[x.id].recall_at_5)}</td></tr>`).join("")}</tbody></table>
       <div class="leak"><strong>${evals.leaks}</strong><p>results from a closed shelf in ${tests} searches by assistants allowed only one. A single one would fail the build.</p></div>
     </div>
-    <p class="small">With 16 documents, all three do well, and meaning alone comes out slightly ahead. Both together is the default because each covers for the other: exact words alone miss one question completely, and meaning alone can walk past an exact name.</p>`;
+    <p class="small">With 16 documents all three do well, and exact words come out slightly ahead because an everyday word is also looked up as the handbook's own (“money back” finds “refund”). Both together is the default because each covers for the other on wording the list doesn't know.</p>`;
 }
 
 const CONNECT = [
