@@ -8,8 +8,7 @@ import logging
 import os
 import sys
 import time
-from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -21,7 +20,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from .access import AccessPolicy
-from .db import connect
+from .db import read_pool
 from .embed import Embedder, HashingEmbedder
 from .search import Mode, search
 
@@ -35,6 +34,10 @@ INSTRUCTIONS = """Kitebase searches this team's internal docs (handbook, runbook
 Use search_docs first, then read_document for the full section when a snippet is not enough.
 Quote the citation (path#Lstart-Lend) for every fact you use, and say when the docs don't
 cover something rather than guessing. Results only include spaces this connection may read."""
+
+
+MAX_QUERY = 1000  # characters; a question, not a document
+MAX_LINES = 400
 
 
 class Citation(BaseModel):
@@ -63,7 +66,9 @@ class DocumentText(BaseModel):
     url: str | None
     line_start: int
     line_end: int
-    text: str = Field(description="The document's Markdown with original line numbers")
+    text: str = Field(description="The lines as they are in the file, each with its number")
+    total_lines: int
+    also_in: list[str] = Field(default=[], description="Other readable spaces with a document at this path")
 
 
 class SpaceInfo(BaseModel):
@@ -106,20 +111,12 @@ def _audit(tool: str, client: str, spaces: list[str], started: float, **extra: A
 
 def create_server(
     settings: Settings,
-    connection: Callable[[], psycopg.Connection[Any]] | None = None,
     **server_options: Any,
 ) -> MCPServer:
     """Build the server. `server_options` go to MCPServer, e.g. token_verifier and auth for HTTP."""
-    make_conn = connection or (lambda: connect(settings.database_url))
 
-    @contextmanager
-    def db() -> Any:
-        conn = make_conn()
-        try:
-            yield conn
-        finally:
-            if connection is None:
-                conn.close()
+    def db() -> AbstractContextManager[psycopg.Connection[Any]]:
+        return read_pool(settings.database_url).connection(timeout=10)
 
     def all_spaces(conn: psycopg.Connection[Any]) -> list[str]:
         return [r[0] for r in conn.execute("select distinct space from documents order by 1").fetchall()]
@@ -151,6 +148,7 @@ def create_server(
         """
         started = time.perf_counter()
         limit = max(1, min(limit, 10))
+        query = query[:MAX_QUERY]
         with db() as conn:
             client, allowed = caller(conn)
             wanted = [s for s in (spaces or allowed) if s in allowed]
@@ -179,7 +177,7 @@ def create_server(
 
     @server.tool(title="Read a document", annotations=READ_ONLY)
     def read_document(
-        path: str, space: str | None = None, line_start: int = 1, line_end: int = 400
+        path: str, space: str | None = None, line_start: int = 1, line_end: int | None = None
     ) -> DocumentText:
         """Read a document, or a line range of it, as cited by search_docs (path#Lstart-Lend).
 
@@ -187,36 +185,33 @@ def create_server(
             path: The document path from a citation, e.g. "engineering/deploys.md".
             space: The space, if the same path exists in more than one.
             line_start: First line to return (1-based).
-            line_end: Last line to return.
+            line_end: Last line to return. At most 400 lines come back at once.
         """
         started = time.perf_counter()
         with db() as conn:
             client, allowed = caller(conn)
             rows = conn.execute(
-                "select d.space, d.path, d.title, d.url, array_agg(c.body order by c.ordinal), "
-                "array_agg(c.line_start order by c.ordinal), array_agg(c.line_end order by c.ordinal) "
-                "from documents d join chunks c on c.document_id = d.id "
-                "where d.path = %s and d.space = any(%s) and (%s::text is null or d.space = %s) "
-                "group by d.id order by d.space limit 1",
+                "select space, path, title, url, coalesce(source, '') from documents "
+                "where path = %s and space = any(%s) and (%s::text is null or space = %s) order by space",
                 (path, allowed, space, space),
             ).fetchall()
         _audit("read_document", client, allowed, started, found=bool(rows))
         if not rows:
             raise ToolError(f"No readable document at {path!r}. Use search_docs to find paths.")
-        sp, p, title, url, bodies, starts, ends = rows[0]
-        parts = [
-            f"[L{s}-L{e}]\n{b}"
-            for b, s, e in zip(bodies, starts, ends, strict=True)
-            if e >= line_start and s <= line_end
-        ]
+        sp, p, title, url, source = rows[0]
+        lines = source.splitlines()
+        first = max(1, min(line_start, len(lines) or 1))
+        last = min(line_end or len(lines), first + MAX_LINES - 1, len(lines))
         return DocumentText(
             space=sp,
             path=p,
             title=title,
             url=url,
-            line_start=max(line_start, min(starts)),
-            line_end=min(line_end, max(ends)),
-            text="\n\n".join(parts),
+            line_start=first,
+            line_end=last,
+            text="\n".join(f"{n}: {lines[n - 1]}" for n in range(first, last + 1)),
+            total_lines=len(lines),
+            also_in=[r[0] for r in rows[1:]],
         )
 
     @server.tool(title="List the spaces you can read", annotations=READ_ONLY)
@@ -253,7 +248,17 @@ def create_server(
         description="A document by space and file name (top-level files).",
     )
     def document_resource(space: str, name: str) -> str:
-        return read_document(path=name, space=space).text
+        started = time.perf_counter()
+        with db() as conn:
+            client, allowed = caller(conn)
+            row = conn.execute(
+                "select source from documents where path = %s and space = %s and space = any(%s)",
+                (name, space, allowed),
+            ).fetchone()
+        _audit("document", client, allowed, started, found=bool(row))
+        if not row:
+            raise ValueError(f"No readable document at {space}/{name}.")
+        return str(row[0])
 
     @server.prompt(title="Answer from the docs, with citations")
     def answer_with_citations(question: str) -> str:

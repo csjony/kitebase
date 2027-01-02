@@ -2,6 +2,8 @@ import json
 import math
 from pathlib import Path
 
+import pytest
+
 from kitebase.embed import HashingEmbedder, HttpEmbedder, fnv1a, stem
 
 E = HashingEmbedder()
@@ -77,3 +79,36 @@ def test_http_embedder_checks_dimensions(monkeypatch):
         assert "expected 3" in str(e)
     else:
         raise AssertionError("dimension mismatch not caught")
+
+
+def test_http_embedder_sends_batches_and_waits_for_a_busy_endpoint(monkeypatch):
+    import io
+    import time
+    import urllib.error
+    import urllib.request
+
+    calls, waits = [], []
+
+    def fake(req, timeout):
+        texts = json.loads(req.data)["input"]
+        calls.append(len(texts))
+        if len(calls) == 2:
+            raise urllib.error.HTTPError(req.full_url, 429, "busy", {}, None)
+        return io.BytesIO(
+            json.dumps({"data": [{"index": i, "embedding": [1.0]} for i in range(len(texts))]}).encode()
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    monkeypatch.setattr(time, "sleep", waits.append)
+    assert len(HttpEmbedder("http://e", "m", dim=1).embed(["x"] * 100)) == 100
+    assert calls == [64, 36, 36] and waits == [1.0]
+
+    def refuse(req, timeout):
+        calls.append(0)
+        raise urllib.error.HTTPError(req.full_url, 401, "no", {}, None)
+
+    calls.clear()
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    with pytest.raises(urllib.error.HTTPError):
+        HttpEmbedder("http://e", "m", dim=1).embed(["x"])
+    assert calls == [0]

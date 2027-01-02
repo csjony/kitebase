@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .access import PolicyTokenVerifier, new_token
-from .db import connect, ingest_dir, migrate
+from .db import connect, ingest_dir, migrate, read_pool
 from .server import configure_logging, create_server, settings_from_env
 
 
@@ -56,9 +56,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "ingest":
         with connect(settings.database_url) as conn:
             migrate(conn, settings.embedder.dim, settings.embedder.name)
-            report = ingest_dir(
-                conn, args.folder, args.space, settings.embedder, args.base_url, not args.no_prune
-            )
+            try:
+                report = ingest_dir(
+                    conn, args.folder, args.space, settings.embedder, args.base_url, not args.no_prune
+                )
+            except FileNotFoundError as e:
+                print(e, file=sys.stderr)
+                return 2
         print(json.dumps(report.__dict__), file=sys.stderr)
         return 0
 
@@ -73,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         import uvicorn
         from mcp.server.auth.settings import AuthSettings
+        from starlette.requests import Request
+        from starlette.responses import Response
 
         if settings.policy.open:
             print(
@@ -86,6 +92,17 @@ def main(argv: list[str] | None = None) -> int:
             token_verifier=PolicyTokenVerifier(settings.policy, resource=args.public_url),
             auth=AuthSettings(issuer_url=args.public_url, resource_server_url=args.public_url),
         )
+
+        @server.custom_route("/healthz", methods=["GET"])  # type: ignore[untyped-decorator]
+        async def healthz(_: Request) -> Response:
+            """Up, and able to reach the database."""
+            try:
+                with read_pool(settings.database_url).connection(timeout=3) as conn:
+                    conn.execute("select 1 from documents limit 1")
+            except Exception:
+                return Response("database unavailable", status_code=503)
+            return Response("ok")
+
         uvicorn.run(server.streamable_http_app(host=args.host), host=args.host, port=args.port)
         return 0
     return 1

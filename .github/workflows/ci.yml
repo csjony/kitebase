@@ -3,6 +3,9 @@ on:
   push: { branches: [main] }
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,8 +20,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
-        with: { python-version: "3.12", cache: pip }
-      - run: pip install -e ".[dev]"
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements-dev.lock }
+      - run: pip install --require-hashes -r requirements-dev.lock && pip install --no-deps -e .
+      - name: Known vulnerabilities in the locked packages
+        run: pip-audit --disable-pip --require-hashes -r requirements-dev.lock
       - run: ruff check . && ruff format --check .
       - run: mypy
       - run: pytest -q
@@ -37,8 +42,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
-        with: { python-version: "3.12", cache: pip }
-      - run: pip install -e .
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements-dev.lock }
+      - run: pip install --require-hashes -r requirements.lock && pip install --no-deps -e .
       - name: Run the evals against the committed baseline
         run: kitebase eval --markdown eval-summary.md
       - if: always()
@@ -56,6 +61,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: site/package-lock.json }
       - run: npm ci
+      - run: npm audit
       - run: npm test
       - run: npm run build
 
@@ -65,3 +71,14 @@ jobs:
       - uses: actions/checkout@v5
       - run: docker build -t kitebase .
       - run: docker run --rm kitebase --help
+      - name: The whole stack answers, and only with a token
+        run: |
+          docker compose up -d --build --wait --wait-timeout 120 server
+          curl -fsS localhost:8765/healthz
+          ask() { curl -s -o /tmp/answer -w '%{http_code}' localhost:8765/mcp "$@" -H 'content-type: application/json' \
+            -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'; }
+          test "$(ask)" = 401
+          test "$(ask -H 'authorization: Bearer kb_wrong')" = 401
+          test "$(ask -H 'authorization: Bearer kb_local_demo_support')" = 200
+          grep -q Kitebase /tmp/answer

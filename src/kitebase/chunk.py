@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
@@ -38,7 +39,8 @@ def parse_front_matter(text: str) -> tuple[dict[str, str], str, int]:
 
 
 def chunk_markdown(text: str, max_chars: int = 900, overlap_lines: int = 1) -> Parsed:
-    """Chunk by section; long sections are split on paragraph boundaries.
+    """Chunk by section; long sections are split on paragraph boundaries, or between two lines
+    when a paragraph (a long table, a log in a code block) has none for a while.
 
     Each chunk starts with its heading path, so a retrieved chunk reads on its own and the
     keyword index sees the section title.
@@ -50,16 +52,19 @@ def chunk_markdown(text: str, max_chars: int = 900, overlap_lines: int = 1) -> P
     sections: list[tuple[str, int, list[str]]] = []  # heading path, first line, lines
     current: list[str] = []
     start = 1
-    in_code = False
+    fence = ""  # what the open code block was opened with
 
     def flush() -> None:
         if any(line.strip() for line in current):
             sections.append((" > ".join(path), start, current.copy()))
 
     for i, line in enumerate(lines, start=1):
-        if line.startswith("```"):
-            in_code = not in_code
-        m = None if in_code else HEADING.match(line)
+        f = FENCE.match(line)
+        if f and not fence:
+            fence = f.group(1)
+        elif f and f.group(1).startswith(fence) and not line.strip(" " + fence[0]):
+            fence = ""
+        m = None if fence or f else HEADING.match(line)
         if m:
             flush()
             level = len(m.group(1))
@@ -81,7 +86,7 @@ def chunk_markdown(text: str, max_chars: int = 900, overlap_lines: int = 1) -> P
             buf.append(line)
             size += len(line) + 1
             para_end = j + 1 == len(sec_lines) or not sec_lines[j + 1].strip()
-            if size >= max_chars and para_end:
+            if size >= max_chars * 3 or (size >= max_chars and para_end):
                 chunks.append(_make(len(chunks), heading, buf, buf_start, offset))
                 keep = buf[-overlap_lines:] if overlap_lines else []
                 buf_start = first + j + 1 - len(keep)

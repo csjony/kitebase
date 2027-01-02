@@ -103,6 +103,12 @@ def search(
     }
     with conn.transaction():
         conn.execute("set local hnsw.ef_search = 100")
+        # The index knows nothing of spaces: it finds the nearest chunks, and the filter then drops
+        # the closed ones. Without this, a client with one small space gets what is left of the first
+        # 100, often nothing. With it, the scan goes on, in order, until enough readable ones are found.
+        # (On by default in some pgvector versions and off in others, so it is always said.)
+        conn.execute("set local hnsw.iterative_scan = strict_order")
+        conn.execute("set local hnsw.max_scan_tuples = 200000")
         rows = conn.execute(HYBRID_SQL, params).fetchall()
     return [
         Hit(

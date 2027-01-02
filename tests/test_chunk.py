@@ -51,3 +51,18 @@ def test_long_sections_split_on_paragraphs():
     assert len(chunks) > 2
     assert all(c.heading == "T" for c in chunks)
     assert all(len(c.text) < 1200 for c in chunks)
+
+
+def test_every_kind_of_code_fence_hides_its_comments():
+    tildes = "~~~sh\n# one\n```\n# two\n~~~"
+    indented = "  ```py\n  # three\n  ```"
+    nested = "````md\n```\n# four\n```\n````"
+    doc = f"# T\n\n{tildes}\n\n{indented}\n\n{nested}\n\n## Real\n\nx\n"
+    assert [c.heading for c in chunk_markdown(doc).chunks] == ["T", "T > Real"]
+
+
+def test_a_long_table_is_split_too():
+    table = "# T\n\n" + "\n".join(f"| row {i} | {'x' * 60} |" for i in range(400))
+    chunks = chunk_markdown(table).chunks
+    assert max(len(c.text) for c in chunks) < 3000
+    assert chunks[-1].line_end == 402

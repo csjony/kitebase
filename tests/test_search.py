@@ -1,4 +1,7 @@
+import random
 import shutil
+
+import pytest
 
 from kitebase.db import connect, ingest_dir, migrate
 from kitebase.embed import HashingEmbedder
@@ -63,3 +66,45 @@ def test_everyday_words_find_the_refund_policy(conn):
         conn, E, "when can a customer get their money back", ["engineering", "people", "sales", "support"]
     )
     assert hits[0].path == "refunds.md"
+
+
+def test_a_space_is_found_behind_closer_matches_elsewhere(database_url):
+    """The vector index returns the nearest chunks of every space, and the closed ones are dropped
+    after. 4,000 closer matches this client may not read must not leave it with nothing."""
+    near = E.embed_one("Refund policy for annual plans: refunds within 30 days")
+    far = E.embed_one("Deploy the release pipeline to production")
+    rng = random.Random(1)
+    rows = [
+        (space, f"{i}.md", [x + rng.gauss(0, 0.02) for x in base])
+        for space, n, base in (("crowd", 4000, near), ("quiet", 800, far))
+        for i in range(n)
+    ]
+    with connect(database_url) as conn:
+        migrate(conn, E.dim, E.name)
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                cur.executemany(
+                    "with d as (insert into documents (space, path, title, sha256) "
+                    "values (%s, %s, 't', 'x') returning id) "
+                    "insert into chunks "
+                    "(document_id, ordinal, heading, embedding, body, line_start, line_end) "
+                    "select id, 0, 'h', %s, 'x', 1, 1 from d",
+                    rows,
+                )
+            conn.execute("analyze documents, chunks")
+            hits = search(conn, E, "refund policy for annual plans", ["quiet"], limit=5, mode="vector")
+            assert [h.space for h in hits] == ["quiet"] * 5
+        finally:
+            conn.execute("delete from documents where space in ('crowd', 'quiet')")
+
+
+def test_a_mistyped_folder_does_not_empty_the_space(database_url, tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "a.md").write_text("# A\n\nStill here.\n")
+    with connect(database_url) as conn:
+        migrate(conn, E.dim, E.name)
+        ingest_dir(conn, tmp_path / "docs", "scratch", E)
+        with pytest.raises(FileNotFoundError):
+            ingest_dir(conn, tmp_path / "dosc", "scratch", E)
+        assert search(conn, E, "still here", ["scratch"])
+        conn.execute("delete from documents where space = 'scratch'")

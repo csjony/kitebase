@@ -33,7 +33,7 @@ The [live demo](https://csjony.github.io/kitebase/) runs the server's own schema
 
 - An MCP server built properly: read-only tool annotations, typed structured output, a resource template and a prompt, stdio for one person and Streamable HTTP with bearer tokens for a team.
 - Hybrid retrieval in one SQL query: HNSW cosine search and full-text ranking fused with Reciprocal Rank Fusion, so both "vacation days" (meaning) and `next_cursor` (exact identifier) find the right section.
-- Permissions that can't be prompt-injected away: a token's spaces are filtered inside the SQL, and the evals count any cross-space result as a leak that fails the build.
+- Permissions that can't be prompt-injected away: a token's spaces are filtered inside the SQL, over a connection PostgreSQL itself holds to reading, and the evals count any cross-space result as a leak that fails the build.
 - Evals as a quality gate: 66 labelled questions, hit@1, recall@5 and MRR@10 for each retriever, thresholds plus a no-regression check against a committed baseline.
 
 **Code worth reading**
@@ -45,7 +45,7 @@ The [live demo](https://csjony.github.io/kitebase/) runs the server's own schema
 | [`src/kitebase/evals.py`](src/kitebase/evals.py) | Metrics, the permission-leak check and the CI gate |
 | [`src/kitebase/db.py`](src/kitebase/db.py) | Schema, HNSW and GIN indexes, incremental ingest by content hash |
 | [`src/kitebase/chunk.py`](src/kitebase/chunk.py) | Markdown chunking that keeps heading paths and real line numbers for citations |
-| [`src/kitebase/access.py`](src/kitebase/access.py) | Hashed tokens, constant-time checks, the MCP token verifier |
+| [`src/kitebase/access.py`](src/kitebase/access.py) | Hashed tokens, constant-time checks, access taken back by editing a file, the MCP token verifier |
 | [`site/src/embed.ts`](site/src/embed.ts) | The embedder ported to TypeScript, tested byte for byte against Python |
 
 ## How it works
@@ -61,10 +61,10 @@ flowchart LR
   D -->|read_document path#L12-L20| E
 ```
 
-- **Ingest.** Each Markdown file is split by heading (long sections on paragraph boundaries), and every chunk keeps its heading path and its line range in the file. A file whose SHA-256 hasn't changed is skipped; a changed file is re-chunked in one transaction; a deleted one is removed.
-- **Search.** One query takes the 40 nearest chunks by cosine distance (HNSW) and the 40 best by `ts_rank_cd` over an OR query of the question's words (and the handbook's word for an everyday one), then fuses the two rankings with Reciprocal Rank Fusion (k = 60). Both candidate lists filter on the caller's spaces before anything is ranked.
-- **Citations.** Each hit carries `path#Lstart-Lend`, and `read_document` returns those lines numbered, so an assistant can quote and a person can check.
-- **Embeddings.** The built-in embedder hashes stemmed words, word pairs and character trigrams, with a small thesaurus ("vacation" to "leave"), into 384 dimensions. It needs no API key or model download, which keeps CI and the demo self-contained. For real use, set `KITEBASE_EMBEDDINGS_URL` to any OpenAI-compatible endpoint (OpenAI, Ollama, vLLM) and re-ingest; the database records which embedder built it and refuses to mix them.
+- **Ingest.** Each Markdown file is split by heading (long sections on paragraph boundaries, a long table or log between two lines), and every chunk keeps its heading path and its line range in the file. A file whose SHA-256 hasn't changed is skipped; a changed file is re-chunked in one transaction; a deleted one is removed. A folder with no Markdown in it is refused, so a typing mistake can't empty a space.
+- **Search.** One query takes the 40 nearest chunks by cosine distance (HNSW) and the 40 best by `ts_rank_cd` over an OR query of the question's words (and the handbook's word for an everyday one), then fuses the two rankings with Reciprocal Rank Fusion (k = 60). Both candidate lists hold only the caller's spaces. The vector index knows nothing of spaces, so the scan is told to go on until it has enough chunks the caller may read (`hnsw.iterative_scan`); a test puts 4,000 closer matches from a closed space in front of an open one.
+- **Citations.** Each hit carries `path#Lstart-Lend`, and `read_document` returns exactly those lines of the file, each with its number, so an assistant can quote and a person can check.
+- **Embeddings.** The built-in embedder hashes stemmed words, word pairs and character trigrams, with a small thesaurus ("vacation" to "leave"), into 384 dimensions. It needs no API key or model download, which keeps CI and the demo self-contained. For real use, set `KITEBASE_EMBEDDINGS_URL` to any OpenAI-compatible endpoint (OpenAI, Ollama, vLLM) and re-ingest. It sends batches and waits when the endpoint is busy. The database records which embedder built it and refuses to mix them.
 
 ## The tools
 
@@ -98,7 +98,7 @@ docker compose up --build
 # MCP endpoint: http://localhost:8765/mcp, bearer token kb_local_demo_support (see access.example.yaml)
 ```
 
-Or locally, with a PostgreSQL that has pgvector:
+Or locally, with a PostgreSQL that has pgvector 0.8 or newer:
 
 ```bash
 pip install "kitebase @ git+https://github.com/csjony/kitebase"
@@ -114,12 +114,12 @@ kitebase token support-assistant --spaces support,sales   # prints the token onc
 KITEBASE_ACCESS_FILE=access.yaml kitebase serve --transport streamable-http --public-url https://kb.example.com
 ```
 
-The server refuses to serve HTTP without an access file. Tokens are stored only as SHA-256 hashes and compared in constant time. The audit log (stderr, one JSON line per call) records the client, spaces, timing and result count, and a short hash of the question instead of the question itself.
+The server refuses to serve HTTP without an access file. Tokens are stored only as SHA-256 hashes and compared in constant time. The file is read again when it changes, so a token taken out stops working at once, and a file that is broken or gone lets nobody in. `/healthz` says whether the server can reach its database. The audit log (stderr, one JSON line per call) records the client, spaces, timing and result count, and a short hash of the question instead of the question itself.
 
 ## Develop
 
 ```bash
-python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
+python -m venv .venv && . .venv/bin/activate && pip install --require-hashes -r requirements-dev.lock && pip install --no-deps -e .
 export KITEBASE_TEST_DATABASE_URL=postgresql://localhost/kitebase_test   # name must contain "test"; it gets wiped
 pytest -q && ruff check . && mypy
 kitebase eval                       # the gate, against the committed baseline
@@ -127,14 +127,13 @@ python scripts/export_demo.py       # demo data from the Python code
 cd site && npm ci && npm test && npm run dev
 ```
 
-28 Python tests (chunking, embedding, search, incremental ingest, every tool through an in-memory MCP client, token scoping, the gate) run against PostgreSQL with pgvector in CI, along with the eval gate, the demo's tests (the TypeScript embedder must match Python's vectors exactly), and a Docker build.
+The Python tests (chunking, embedding, search, incremental ingest, every tool through an in-memory MCP client, token scoping and revoking, the gate) run against PostgreSQL with pgvector in CI, along with the eval gate, the demo's tests (the TypeScript embedder must match Python's vectors exactly), and the Docker stack, which has to refuse a wrong token and answer a right one.
 
 ## What I'd add next
 
 - A reranking step on the top 20, measured with the same evals before it ships.
 - Ingest from Confluence and Google Drive, keeping their permissions as spaces.
 - Answer-level evals: citation accuracy and refusals for questions the docs don't cover.
-- `hnsw.iterative_scan` (pgvector 0.8) so heavily filtered searches still return a full page.
 
 ## License
 

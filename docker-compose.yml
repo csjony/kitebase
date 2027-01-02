@@ -21,3 +21,7 @@ services:
     volumes: ["./access.example.yaml:/config/access.yaml:ro"]
     command: ["serve", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8765", "--public-url", "http://localhost:8765"]
     ports: ["8765:8765"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8765/healthz', timeout=3)"]
+      interval: 5s
+      retries: 10

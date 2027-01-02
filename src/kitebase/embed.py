@@ -17,9 +17,11 @@ import itertools
 import json
 import math
 import re
+import time
+import urllib.error
 import urllib.request
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Any, Protocol
 
 DIM = 384
 
@@ -119,6 +121,9 @@ THESAURUS: dict[str, str] = {
     "key": "credential",
 }
 
+BATCH = 64  # texts per request to an embeddings endpoint
+ATTEMPTS = 4
+
 _SUFFIXES = ("ations", "ation", "ments", "ment", "ings", "ing", "ies", "ed", "es", "s")
 
 
@@ -209,14 +214,30 @@ class HttpEmbedder:
         self._timeout = timeout
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """In batches, since endpoints limit how much one request may hold."""
+        return [v for part in itertools.batched(texts, BATCH) for v in self._request(part)]
+
+    def _request(self, texts: Sequence[str]) -> list[list[float]]:
         body = json.dumps({"model": self.model, "input": list(texts)}).encode()
         req = urllib.request.Request(self.url, data=body, headers={"Content-Type": "application/json"})
         if self._key:
             req.add_header("Authorization", f"Bearer {self._key}")
-        with urllib.request.urlopen(req, timeout=self._timeout) as resp:
-            data = json.load(resp)["data"]
+        data = self._send(req)
         vecs = [d["embedding"] for d in sorted(data, key=lambda d: d["index"])]
         for v in vecs:
             if len(v) != self.dim:
                 raise ValueError(f"{self.model} returned {len(v)} dimensions, expected {self.dim}")
         return vecs
+
+    def _send(self, req: urllib.request.Request) -> list[dict[str, Any]]:
+        """Waits and tries again when the endpoint is busy; a refusal (a bad key, say) is final."""
+        for attempt in itertools.count(1):
+            try:
+                with urllib.request.urlopen(req, timeout=self._timeout) as resp:
+                    return list(json.load(resp)["data"])
+            except (urllib.error.URLError, TimeoutError) as e:
+                status = getattr(e, "code", None)
+                if attempt == ATTEMPTS or (status is not None and status != 429 and status < 500):
+                    raise
+                time.sleep(2.0**attempt / 2)
+        raise AssertionError("unreachable")
